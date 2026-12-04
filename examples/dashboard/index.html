@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>baemax demo</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8a92a6;
+          --ok:#3ecf8e; --warn:#f5b942; --err:#ff6b6b; --info:#6ea8ff; --accent:#a78bfa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; }
+  header h1 span { color:var(--accent); }
+  .chip { padding:3px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--dim); font-size:12px; }
+  .chip b { color:var(--text); font-weight:600; }
+  .chip.good b { color:var(--ok); } .chip.bad b { color:var(--err); }
+  main { display:grid; grid-template-columns: minmax(380px, 460px) 1fr; height:calc(100vh - 57px); }
+  .left { border-right:1px solid var(--line); overflow:auto; padding:16px; }
+  .right { display:flex; flex-direction:column; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:18px 0 8px; }
+  h2:first-child { margin-top:0; }
+  button { background:#232838; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px;
+           font:inherit; font-size:13px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .grid button { text-align:left; }
+  .grid button small { display:block; color:var(--dim); font-size:11px; }
+  input { background:#0b0d12; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; font-size:13px; }
+  .row { display:flex; gap:6px; margin-bottom:6px; }
+  .row input { flex:1; min-width:0; }
+  #checks { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  #checks td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  #checks td:first-child { width:22px; }
+  .pass { color:var(--ok); } .fail { color:var(--err); } .run { color:var(--warn); }
+  #summary { margin-top:6px; font-weight:600; }
+  pre#out { background:#0b0d12; border:1px solid var(--line); border-radius:6px; padding:10px; max-height:260px; overflow:auto;
+            font:12px/1.4 ui-monospace, monospace; white-space:pre-wrap; word-break:break-all; margin:0; }
+  .outhead { font:12px ui-monospace, monospace; color:var(--dim); margin-bottom:4px; }
+  .toolbar { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .toolbar label { color:var(--dim); font-size:12px; display:flex; gap:4px; align-items:center; }
+  #logs { flex:1; overflow:auto; font:12px/1.5 ui-monospace, monospace; padding:6px 0; }
+  .log { display:grid; grid-template-columns: 92px 64px 70px 1fr; gap:8px; padding:2px 14px; border-left:3px solid transparent; }
+  .log:hover { background:#141821; }
+  .log .t { color:var(--dim); } .log .src { color:var(--accent); overflow:hidden; text-overflow:ellipsis; }
+  .lvl-INFO .l { color:var(--info); } .lvl-WARNING .l { color:var(--warn); } .lvl-ERROR .l { color:var(--err); }
+  .lvl-WARNING { border-left-color:var(--warn); } .lvl-ERROR { border-left-color:var(--err); background:#1d1316; }
+  .m { white-space:pre-wrap; word-break:break-word; }
+  .m .th { color:var(--dim); }
+  .st2 { color:var(--ok); } .st3 { color:var(--info); } .st4 { color:var(--warn); } .st5 { color:var(--err); }
+  details summary { cursor:pointer; color:var(--err); }
+  details pre { margin:4px 0; color:#ffb3b3; white-space:pre-wrap; }
+  .empty { color:var(--dim); padding:20px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>baemax</span> demo</h1>
+  <div class="chip" id="c-python">Python <b>…</b></div>
+  <div class="chip" id="c-gil">GIL <b>…</b></div>
+  <div class="chip">CPUs <b id="c-cpus">…</b></div>
+  <div class="chip">worker threads <b id="c-threads">…</b></div>
+  <div class="chip">requests <b id="c-req">…</b></div>
+  <div class="chip">errors <b id="c-err">…</b></div>
+  <div class="chip">uptime <b id="c-up">…</b></div>
+</header>
+<main>
+  <section class="left">
+    <h2>Check everything</h2>
+    <button class="primary" id="runall">Run all checks</button>
+    <div id="summary"></div>
+    <table id="checks"></table>
+
+    <h2>Try one</h2>
+    <div class="grid">
+      <button data-go="GET /api/hello/Pawan?lang=mr">Hello<small>path + query param</small></button>
+      <button data-go="GET /api/items?limit=3&q=1">Items<small>typed query</small></button>
+      <button data-go="GET /api/items?limit=999">Bad query<small>422 validation</small></button>
+      <button data-go="GET /api/notes">List notes<small>SQLite + Depends</small></button>
+      <button data-go="GET /api/notes/9999">Missing note<small>404 + warning log</small></button>
+      <button data-go="GET /api/boom">Crash<small>500 + traceback log</small></button>
+      <button data-go="GET /api/slow?ms=800">Slow<small>blocks 800 ms</small></button>
+      <button data-go="GET /api/parallel?tasks=4">Parallel CPU<small>gather() on 4 threads</small></button>
+      <button data-go="GET /api/visits">Session<small>signed cookie</small></button>
+      <button data-go="GET /api/stream">Stream<small>chunked body</small></button>
+      <button data-go="GET /api/big">Big JSON<small>gzip</small></button>
+      <button data-go="GET /api/log-levels">Log levels<small>info / warn / error</small></button>
+      <button id="burst">10 slow at once<small>threads in parallel</small></button>
+      <button data-go="GET /nope">Unknown URL<small>404</small></button>
+    </div>
+
+    <h2>Create a note</h2>
+    <div class="row"><input id="n-title" placeholder="title" value="hello baemax"><input id="n-body" placeholder="body" value="from the page"></div>
+    <div class="row"><button id="n-add">POST /api/notes</button><button id="n-empty">POST with empty title (422)</button></div>
+
+    <h2>Response</h2>
+    <div class="outhead" id="outhead">click something</div>
+    <pre id="out"></pre>
+  </section>
+
+  <section class="right">
+    <div class="toolbar">
+      <b>Logs</b>
+      <label><input type="checkbox" class="f" value="access" checked> access</label>
+      <label><input type="checkbox" class="f" value="app" checked> app</label>
+      <label><input type="checkbox" class="f" value="WARNING" checked> warnings</label>
+      <label><input type="checkbox" class="f" value="ERROR" checked> errors</label>
+      <label><input type="checkbox" id="follow" checked> follow</label>
+      <input id="search" placeholder="filter text" style="width:160px">
+      <button id="clear">Clear</button>
+      <span style="color:var(--dim);font-size:12px" id="logcount"></span>
+    </div>
+    <div id="logs"><div class="empty">Waiting for logs…</div></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---------- calling the API ----------
+async function call(method, url, body) {
+  const started = performance.now();
+  const opts = { method, headers: {} };
+  if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  const ms = performance.now() - started;
+  let data = text;
+  try { data = JSON.parse(text); } catch {}
+  return { status: res.status, headers: res.headers, data, text, ms };
+}
+
+function show(method, url, r) {
+  const hdr = ["x-request-id", "content-encoding", "content-type"]
+    .map((h) => r.headers.get(h) ? `${h}: ${r.headers.get(h)}` : "").filter(Boolean).join("  ·  ");
+  $("#outhead").innerHTML = `<span class="st${String(r.status)[0]}">${r.status}</span> ${esc(method)} ${esc(url)} · ${r.ms.toFixed(0)} ms<br>${esc(hdr)}`;
+  $("#out").textContent = typeof r.data === "string" ? (r.data || "(empty body)") : JSON.stringify(r.data, null, 2);
+}
+
+async function go(spec, body) {
+  const [method, url] = spec.split(" ");
+  try { show(method, url, await call(method, url, body)); }
+  catch (e) { $("#outhead").textContent = "request failed: " + e; }
+  pollLogs();
+}
+
+document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+$("#n-add").onclick = () => go("POST /api/notes", { title: $("#n-title").value, body: $("#n-body").value });
+$("#n-empty").onclick = () => go("POST /api/notes", { title: "" });
+$("#burst").onclick = async () => {
+  $("#outhead").textContent = "10 requests of 1000 ms each, sent together…";
+  const t0 = performance.now();
+  const all = await Promise.all([...Array(10)].map((_, i) => call("GET", `/api/slow?ms=1000&n=${i}`)));
+  const total = performance.now() - t0;
+  const threads = new Set(all.map((r) => r.data.thread));
+  $("#outhead").textContent = `10 × 1000 ms finished in ${total.toFixed(0)} ms on ${threads.size} threads`;
+  $("#out").textContent = "(the browser opens at most 6 connections to one host, so expect about 2 s, not 10 s)\n\n"
+    + all.map((r, i) => `#${i}  ${r.status}  ${r.ms.toFixed(0)} ms  ${r.data.thread}`).join("\n");
+  pollLogs();
+};
+
+// ---------- the check list ----------
+const checks = [
+  ["home page is served",          "GET /", null, (r) => r.status === 200 && r.text.includes("baemax demo")],
+  ["path + query parameters",      "GET /api/hello/Asha?lang=hi", null, (r) => r.data.message === "Namaste, Asha!"],
+  ["request id header",            "GET /api/hello/x", null, (r) => !!r.headers.get("x-request-id")],
+  ["typed query (int)",            "GET /api/items?limit=2", null, (r) => r.data.items.length === 2],
+  ["bad query gives 422",          "GET /api/items?limit=abc", null, (r) => r.status === 422 && Array.isArray(r.data.detail)],
+  ["Pydantic body creates a note", "POST /api/notes", {title: "check", body: "ok"}, (r) => r.status === 201 && r.data.id > 0],
+  ["invalid body gives 422",       "POST /api/notes", {title: ""}, (r) => r.status === 422],
+  ["list notes (Depends + SQLite)","GET /api/notes", null, (r) => r.status === 200 && r.data.length >= 1],
+  ["missing note gives 404",       "GET /api/notes/999999", null, (r) => r.status === 404 && /does not exist/.test(r.data.detail)],
+  ["unknown URL gives 404",        "GET /does-not-exist", null, (r) => r.status === 404],
+  ["wrong method gives 405",       "PUT /api/notes", {}, (r) => r.status === 405],
+  ["exception gives JSON 500",     "GET /api/boom", null, (r) => r.status === 500 && r.data.detail === "Internal Server Error"],
+  ["session counter goes up",      "GET /api/visits", null, (r) => r.data.visits >= 1],
+  ["streamed body arrives whole",  "GET /api/stream", null, (r) => r.text.split("\n").filter(Boolean).length === 5],
+  ["big response is gzipped",      "GET /api/big", null, (r) => r.data.rows.length === 500],
+  ["blocking handler (200 ms)",    "GET /api/slow?ms=200", null, (r) => r.status === 200 && r.ms >= 190],
+  ["CPU work runs in parallel",    "GET /api/parallel?tasks=4", null, (r) => r.status === 200 && (r.data.gil_enabled || r.data.speedup > 1.5),
+                                    (r) => `${r.data.speedup}x with gather()`],
+];
+
+$("#runall").onclick = async () => {
+  const table = $("#checks");
+  table.innerHTML = checks.map(([name], i) => `<tr id="ck${i}"><td class="run">…</td><td>${esc(name)}</td><td></td></tr>`).join("");
+  let passed = 0;
+  for (let i = 0; i < checks.length; i++) {
+    const [name, spec, body, test, extra] = checks[i];
+    const [method, url] = spec.split(" ");
+    const row = $("#ck" + i);
+    let ok = false, note = "";
+    try {
+      const r = await call(method, url, body === null ? undefined : body);
+      ok = !!test(r);
+      note = `${r.status} · ${r.ms.toFixed(0)} ms` + (extra && ok ? " · " + extra(r) : "");
+    } catch (e) { note = String(e); }
+    if (ok) passed++;
+    row.children[0].className = ok ? "pass" : "fail";
+    row.children[0].textContent = ok ? "✔" : "✘";
+    row.children[2].innerHTML = `<span style="color:var(--dim)">${esc(note)}</span>`;
+  }
+  const s = $("#summary");
+  s.className = passed === checks.length ? "pass" : "fail";
+  s.textContent = `${passed} / ${checks.length} checks passed`;
+  pollLogs();
+};
+
+// ---------- logs ----------
+let lastId = 0, records = [];
+function kind(r) { return r.access ? "access" : "app"; }
+function visible(r) {
+  const on = new Set([...document.querySelectorAll(".f:checked")].map((c) => c.value));
+  const q = $("#search").value.toLowerCase();
+  if (q && !JSON.stringify(r).toLowerCase().includes(q)) return false;
+  if (r.level === "ERROR") return on.has("ERROR");
+  if (r.level === "WARNING") return on.has("WARNING");
+  return on.has(kind(r));
+}
+function renderOne(r) {
+  let msg;
+  if (r.access) {
+    const a = r.access;
+    msg = `<span class="st${String(a.status)[0]}">${a.status}</span> ${esc(a.method)} ${esc(a.path)}${a.query ? "?" + esc(a.query) : ""}`
+        + `  <span class="th">${a.bytes} B · ${a.ms} ms · ${esc(a.client)} · id=${esc(a.id || "-")}</span>`;
+  } else {
+    msg = esc(r.message) + ` <span class="th">[${esc(r.thread)}]</span>`;
+  }
+  if (r.traceback) msg += `<details><summary>traceback</summary><pre>${esc(r.traceback)}</pre></details>`;
+  return `<div class="log lvl-${r.level}"><span class="t">${r.time}</span><span class="l">${r.level}</span>`
+       + `<span class="src">${esc(r.logger)}</span><span class="m">${msg}</span></div>`;
+}
+function renderLogs() {
+  const shown = records.filter(visible);
+  const box = $("#logs");
+  box.innerHTML = shown.length ? shown.map(renderOne).join("") : '<div class="empty">No log lines yet. Click a button on the left.</div>';
+  $("#logcount").textContent = `${shown.length} of ${records.length} lines`;
+  if ($("#follow").checked) box.scrollTop = box.scrollHeight;
+}
+let polling = false;
+async function pollLogs() {
+  if (polling) return;
+  polling = true;
+  try {
+    const r = await call("GET", `/api/logs?after=${lastId}`);
+    if (r.data.records.length) {
+      records.push(...r.data.records);
+      if (records.length > 2000) records = records.slice(-2000);
+      lastId = r.data.records[r.data.records.length - 1].id;
+      renderLogs();
+    }
+  } catch {}
+  polling = false;
+}
+document.querySelectorAll(".f").forEach((c) => c.onchange = renderLogs);
+$("#search").oninput = renderLogs;
+$("#clear").onclick = async () => { await call("POST", "/api/logs/clear"); records = []; lastId = 0; renderLogs(); pollLogs(); };
+
+// ---------- header stats ----------
+async function info() {
+  try {
+    const d = (await call("GET", "/api/info")).data;
+    $("#c-python").innerHTML = `Python <b>${esc(d.python)}${d.free_threaded_build ? "t" : ""}</b>`;
+    $("#c-gil").className = "chip " + (d.gil_enabled ? "bad" : "good");
+    $("#c-gil").innerHTML = `GIL <b>${d.gil_enabled ? "ON" : "off"}</b>`;
+    $("#c-cpus").textContent = d.cpus;
+    $("#c-threads").textContent = d.worker_threads ?? "-";
+    $("#c-req").textContent = d.requests;
+    $("#c-err").textContent = d.errors;
+    $("#c-up").textContent = d.uptime_s + " s";
+  } catch {}
+}
+info(); pollLogs();
+if (location.search.includes("autorun")) $("#runall").click();
+setInterval(info, 1000);
+setInterval(pollLogs, 700);
+</script>
+</body>
+</html>

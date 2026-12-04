@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "baemax"
+version = "0.1.0"
+description = "A Flask-style web framework for free-threaded Python: plain blocking handlers on real threads, using every core."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Pawan Sonone" }]
+keywords = ["web", "framework", "http", "free-threading", "nogil", "threads"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Free Threading",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/psonone0701/baemax"
+Issues = "https://github.com/psonone0701/baemax/issues"
+
+[project.optional-dependencies]
+pydantic = ["pydantic>=2.12"]
+templates = ["jinja2>=3.1"]
+dev = ["pytest>=8", "jinja2>=3.1", "pydantic>=2.12"]
+
+[project.scripts]
+baemax = "baemax.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/baemax"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
